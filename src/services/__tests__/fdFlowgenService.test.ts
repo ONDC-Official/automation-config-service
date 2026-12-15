@@ -1,10 +1,16 @@
+import { existsSync } from "fs";
 import { resolve } from "path";
 import { validateConfigWithErrors } from "@ondc/automation-mock-runner";
 import { flowgen } from "@ondc/fd-contract";
 import { FdDeclarationInvalid, FdFlowgenError, generateFdFlows } from "../fdFlowgenService";
 import { postFdFlows } from "../../controllers/fdController";
 
-const SPEC = resolve(__dirname, "../../../node_modules/@ondc/fd-contract/test/fixtures/ondc-fd-protocol.yaml");
+// The package's own test spec: in node_modules when the dependency is the linked checkout, else
+// in the checkout itself (a packed tarball ships no tests).
+const SPEC = [
+  resolve(__dirname, "../../../node_modules/@ondc/fd-contract/test/fixtures/ondc-fd-protocol.yaml"),
+  resolve(__dirname, "../../../../../fd-workbench/automation-fd-contract/test/fixtures/ondc-fd-protocol.yaml"),
+].find((p) => existsSync(p)) as string;
 const D = "ONDC:FIS14:FD";
 const samples = flowgen.SAMPLE_DECLARATIONS as Record<string, any>;
 
@@ -35,6 +41,15 @@ describe("generateFdFlows", () => {
     }
     const booking = r.flows.find((f) => f.id === "fdg_m_1_booking_a");
     expect(booking.sequence[0]).toMatchObject({ key: "consent_grant_1", type: "consent_grant", owner: "BAP" });
+  });
+
+  it("returns the session's engine fixtures with their hash: the mock schemes, priced", () => {
+    const r = generateFdFlows({ domain: D, version: "0.1.4", npType: "BAP", declaration: samples.investor_booking });
+    expect(r.fixturesSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(r.schemeIds).toMatchObject({ "M-1": "SCH-WBMOCK-M1", "M-R": "SCH-WBMOCK-MR" });
+    expect((r.fixtures as any).schemes.map((s: any) => s.schemeId)).toEqual(expect.arrayContaining(["SCH-WBMOCK-M1", "SCH-WBMOCK-M2", "SCH-WBMOCK-MR"]));
+    const again = generateFdFlows({ domain: D, version: "0.1.4", npType: "BAP", declaration: samples.investor_booking });
+    expect(again.fixturesSha256).toBe(r.fixturesSha256);
   });
 
   it("an issuer (BPP) gets its own flows", () => {

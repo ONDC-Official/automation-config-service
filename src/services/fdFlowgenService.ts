@@ -6,8 +6,13 @@
  * `/ui/flow` serves, for `session.flowConfigs`) and as the playground runner config it was
  * converted from, which the caller stores per session (`FDGEN::<sessionId>::<flowId>`).
  *
+ * The engine's fixtures for the session (its schemes, priced, built from the declaration) come back
+ * too, with their sha256: the caller stores them once under `FDGEN::fixtures::<sha256>` and the
+ * playground's engine uses them for the session.
+ *
  * The spec is read from env `FD_SPEC` (a path to the FD OpenAPI YAML), as the playground reads it.
  */
+import { createHash } from "crypto";
 import { readFileSync } from "fs";
 import { convertToFlowConfig } from "@ondc/automation-mock-runner";
 import { FD_DOMAIN, flowgen } from "@ondc/fd-contract";
@@ -77,6 +82,12 @@ export interface FdFlowsResult {
   skipped: string[];
   packSha256: string;
   declarationSha256: string;
+  /** The engine's fixtures for the session, built from the declaration. */
+  fixtures: unknown;
+  /** sha256 of the fixtures' JSON: the caller stores them under `FDGEN::fixtures::<sha256>`. */
+  fixturesSha256: string;
+  /** The rules' scheme id → the scheme id in the fixtures (`M-1` → `SCH-WBMOCK-M1`). */
+  schemeIds: Record<string, string>;
 }
 
 /** Rejected declarations carry the findings so the UI can show them. */
@@ -107,6 +118,7 @@ export function generateFdFlows(req: FdFlowsRequest): FdFlowsResult {
     converted.tags = ["FDGEN", f.type, f.rule];
     return converted;
   });
+  const fixtures = r.fixtures?.fixtures ?? null;
   return {
     release: r.release,
     role,
@@ -119,6 +131,9 @@ export function generateFdFlows(req: FdFlowsRequest): FdFlowsResult {
     skipped: r.skipped,
     packSha256: r.packSha256,
     declarationSha256: r.declarationSha256,
+    fixtures,
+    fixturesSha256: createHash("sha256").update(JSON.stringify(fixtures), "utf8").digest("hex"),
+    schemeIds: r.fixtures?.schemeIds ?? {},
   };
 }
 
