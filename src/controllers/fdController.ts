@@ -4,8 +4,8 @@ import { FdDeclarationInvalid, FdFlowgenError, fdSampleDeclarations, generateFdF
 /** POST /ui/fd/flows {domain, version, npType, declaration} → the session's flows. */
 export const postFdFlows = (req: Request, res: Response) => {
   try {
-    const { domain, version, npType, declaration } = req.body ?? {};
-    return res.send({ data: generateFdFlows({ domain, version, npType, declaration }) });
+    const { domain, version, npType, declaration, testing } = req.body ?? {};
+    return res.send({ data: generateFdFlows({ domain, version, npType, declaration, testing: testing === true }) });
   } catch (e: any) {
     if (e instanceof FdDeclarationInvalid) {
       const r = e.result;

@@ -104,4 +104,14 @@ describe("POST /ui/fd/flows", () => {
     expect(r.statusCode).toBe(200);
     expect(r.body.data.flows.length).toBeGreaterThan(0);
   });
+
+  it("testing mode keeps only runnable, self-playable flows", () => {
+    const all = generateFdFlows({ domain: D, version: "0.1.4", npType: "BAP", declaration: samples.investor_booking });
+    const t = generateFdFlows({ domain: D, version: "0.1.4", npType: "BAP", declaration: samples.investor_booking, testing: true });
+    const self = all.plan.filter((p: any) => p.runnable && p.selfPlayable).map((p: any) => p.flowId).sort();
+    expect(t.flows.map((f: any) => f.id).sort()).toEqual(self);
+    expect(t.flows.length).toBeGreaterThan(0);
+    expect(t.flows.length).toBeLessThan(all.flows.length);
+    expect(Object.keys(t.runnerConfigs).sort()).toEqual(self);
+  });
 });

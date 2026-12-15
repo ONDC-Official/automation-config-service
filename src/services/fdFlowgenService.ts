@@ -53,6 +53,8 @@ export interface FdFlowsRequest {
   version: string;
   npType: "BAP" | "BPP";
   declaration: unknown;
+  /** Testing mode: the workbench plays both sides; only self-playable flows are returned. */
+  testing?: boolean;
 }
 
 export interface FdPlanEntry {
@@ -65,6 +67,7 @@ export interface FdPlanEntry {
   group: string;
   runnable: boolean;
   waitsOn: string[];
+  selfPlayable: boolean;
 }
 
 export interface FdFlowsResult {
@@ -107,7 +110,8 @@ export function generateFdFlows(req: FdFlowsRequest): FdFlowsResult {
   if (r.release !== req.version) throw new FdFlowgenError(`the FD spec is release ${r.release}, the session asks for ${req.version}`, 400, "FD_VERSION_MISMATCH");
   if (!r.ok) throw new FdDeclarationInvalid(r);
 
-  const runnable = r.flows.filter((f) => f.runnable);
+  // Testing mode (the workbench against itself): only flows with no deliberate deviation.
+  const runnable = r.flows.filter((f) => f.runnable && (!req.testing || f.selfPlayable));
   const runnerConfigs: Record<string, unknown> = {};
   const flows = runnable.map((f) => {
     const config = r.runnerConfigs[f.flowId];
@@ -126,7 +130,7 @@ export function generateFdFlows(req: FdFlowsRequest): FdFlowsResult {
     role,
     flows,
     runnerConfigs,
-    plan: r.flows.map((f) => ({ flowId: f.flowId, id: f.id, name: f.name, why: f.why, type: f.type, rule: f.rule, group: f.group, runnable: f.runnable, waitsOn: f.waitsOn })),
+    plan: r.flows.map((f) => ({ flowId: f.flowId, id: f.id, name: f.name, why: f.why, type: f.type, rule: f.rule, group: f.group, runnable: f.runnable, waitsOn: f.waitsOn, selfPlayable: f.selfPlayable })),
     findings: r.findings,
     checks: r.checks,
     notes: r.notes,
