@@ -114,7 +114,9 @@ export function generateFdFlows(req: FdFlowsRequest): FdFlowsResult {
     runnerConfigs[f.flowId] = config;
     const converted = convertToFlowConfig(config as any);
     converted.id = f.flowId;
-    converted.description = `${f.name}: ${f.why}`;
+    // The UI heads a flow with its title; the fdg_ id stays internal.
+    converted.title = f.name;
+    converted.description = f.why;
     converted.tags = ["FDGEN", f.type, f.rule];
     return converted;
   });
