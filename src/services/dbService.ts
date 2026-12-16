@@ -23,6 +23,14 @@ export async function fetchSpec(
     return response.data;
 }
 
+/** The display fields of flows across builds (each step's api included), without mock code. */
+export async function fetchFlowCatalog(params?: object): Promise<any> {
+    const { baseUrl, headers } = getDbConfig();
+    const url = `${baseUrl}/protocol-specs/flows`;
+    const response = await axios.get(url, { params, headers });
+    return response.data;
+}
+
 export async function fetchAvailableBuilds(params?: object): Promise<any> {
     const { baseUrl, headers } = getDbConfig();
     const url = `${baseUrl}/protocol-specs/builds`;
