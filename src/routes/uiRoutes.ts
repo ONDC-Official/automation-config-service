@@ -5,6 +5,7 @@ import {
   getReportingStatus,
 } from "../controllers/uiController";
 import validateRequiredParams from "../middleware/index";
+import { getFdSampleDeclarations, postFdFlows } from "../controllers/fdController";
 
 const router = Router();
 
@@ -19,5 +20,8 @@ router.get(
   getReportingStatus
 );
 router.get("/senario", getScenarioFormData);
+// FD: flows generated from the participant's capability declaration, not stored fixed flows.
+router.post("/fd/flows", postFdFlows);
+router.get("/fd/declarations/samples", getFdSampleDeclarations);
 
 export default router;
