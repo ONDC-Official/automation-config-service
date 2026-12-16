@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { fetchSpec, fetchAvailableBuilds } from "../services/dbService";
 import { convertPlaygroundFlow } from "./mockController";
+import { getGcrBuildKey } from "./gcrController";
 
 export const getFlows = async (req: Request, res: Response) => {
     try {
@@ -36,7 +37,12 @@ export const getFlows = async (req: Request, res: Response) => {
 export const getScenarioFormData = async (_req: Request, res: Response) => {
     try {
         const data = await fetchAvailableBuilds();
-        res.send({ domain: data });
+        // The GCR compliance build has its own page; keep it out of scenario testing.
+        const gcrDomain = getGcrBuildKey().domain;
+        const builds = Array.isArray(data)
+            ? data.filter((build: any) => build?.key !== gcrDomain)
+            : data;
+        res.send({ domain: builds });
     } catch (e: any) {
         if (e.message === "AUTOMATION_DB_BASE_URL is not configured") {
             return res.status(500).send({ error: true, message: e.message });
