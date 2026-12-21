@@ -37,6 +37,7 @@ export type RejectionErrorsAt = "message.errors" | "errors";
 /** Each check reads every retail spec, so it is reused for a minute. */
 const STATUS_TTL_MS = 60 * 1000;
 const RETAIL = /^ONDC:RET/;
+const READ_FAILED = "its spec could not be read";
 
 let cached: { at: number; status: Promise<GcrDomainStatus> } | null = null;
 
@@ -140,7 +141,7 @@ async function computeStatus(gcr: { domain: string; version: string }): Promise<
                     : { key, version, reason, errorsAt: rejectionErrorsAt(spec) };
             } catch (e: any) {
                 console.error(`GCR: could not read the ${key} ${version} spec`, e.message);
-                return { key, version, reason: "its spec could not be read" };
+                return { key, version, reason: READ_FAILED };
             }
         }),
     );
@@ -175,10 +176,17 @@ export function getGcrDomainStatus(gcr: { domain: string; version: string }) {
     const status = computeStatus(gcr);
     const entry = { at: Date.now(), status };
     cached = entry;
-    // a failed check is not reused
-    status.catch(() => {
-        if (cached === entry) cached = null;
-    });
+    // A failed check, or one where a spec could not be read, is not reused: the next
+    // request tries again rather than refusing that domain for a minute.
+    status.then(
+        (result) => {
+            const readFailed = result.unavailable.some((d) => d.reason === READ_FAILED);
+            if (readFailed && cached === entry) cached = null;
+        },
+        () => {
+            if (cached === entry) cached = null;
+        },
+    );
     return status;
 }
 
