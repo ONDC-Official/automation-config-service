@@ -121,7 +121,8 @@ export function generateFdFlows(req: FdFlowsRequest): FdFlowsResult {
     // The UI heads a flow with its title; the fdg_ id stays internal.
     converted.title = f.name;
     converted.description = f.why;
-    converted.tags = ["FDGEN", f.type, f.rule];
+    // REPORTABLE: the UI's Generate Report lists only completed flows with this tag.
+    converted.tags = ["FDGEN", "REPORTABLE", f.type, f.rule];
     return converted;
   });
   const fixtures = r.fixtures?.fixtures ?? null;

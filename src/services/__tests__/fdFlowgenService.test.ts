@@ -35,6 +35,7 @@ describe("generateFdFlows", () => {
     for (const f of r.flows) {
       expect(f.id).toMatch(/^fdg_/);
       expect(f.tags[0]).toBe("FDGEN");
+      expect(f.tags).toContain("REPORTABLE"); // Generate Report lists only REPORTABLE flows
       expect(f.sequence.length).toBeGreaterThan(0);
       const v = validateConfigWithErrors(r.runnerConfigs[f.id] as any);
       expect({ id: f.id, ...v }).toMatchObject({ id: f.id, success: true });
