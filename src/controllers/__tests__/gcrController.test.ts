@@ -235,6 +235,36 @@ describe("gcrController", () => {
             });
         });
 
+        it("does not reuse a check in which a spec could not be read", async () => {
+            const ret12 = SPECS["ONDC:RET12@1.2.5"];
+            let failures = 1;
+            mockFetchSpec.mockImplementation(async (domain, version, params: any) => {
+                if (domain === "ONDC:GCR") {
+                    return params.include === "flows"
+                        ? { flows: [{ meta: { catalogues: ["ONDC:RET12@1.2.5"] } }] }
+                        : { meta: { domain } };
+                }
+                if (failures-- > 0) throw new Error("db timeout");
+                return ret12;
+            });
+            const first = mockRes();
+            await getGcrMeta(req({}), first);
+            expect(first.send.mock.calls[0][0].data.unavailableDomains).toContainEqual({
+                key: "ONDC:RET12",
+                version: "1.2.5",
+                reason: "its spec could not be read",
+            });
+
+            const second = mockRes();
+            await getGcrMeta(req({}), second);
+            expect(mockFetchBuilds).toHaveBeenCalledTimes(2);
+            expect(second.send.mock.calls[0][0].data.unavailableDomains).toContainEqual({
+                key: "ONDC:RET12",
+                version: "1.2.5",
+                reason: "its spec has no catalog_rejection yet",
+            });
+        });
+
         it("reads the specs once a minute, not on every request", async () => {
             await getGcrMeta(req({}), mockRes());
             await getGcrMeta(req({}), mockRes());
