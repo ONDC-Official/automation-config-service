@@ -5,9 +5,10 @@ import { flowgen } from "@ondc/fd-contract";
 import { FdDeclarationInvalid, FdFlowgenError, generateFdFlows } from "../fdFlowgenService";
 import { postFdFlows } from "../../controllers/fdController";
 
-// The package's own test spec: in node_modules when the dependency is the linked checkout, else
-// in the checkout itself (a packed tarball ships no tests).
+// The package's own test spec: FD_SPEC when set, else in node_modules when the dependency is the
+// linked checkout, else in the checkout itself (a packed tarball ships no tests).
 const SPEC = [
+  process.env.FD_SPEC ?? "",
   resolve(__dirname, "../../../node_modules/@ondc/fd-contract/test/fixtures/ondc-fd-protocol.yaml"),
   resolve(__dirname, "../../../../../fd-workbench/automation-fd-contract/test/fixtures/ondc-fd-protocol.yaml"),
 ].find((p) => existsSync(p)) as string;
