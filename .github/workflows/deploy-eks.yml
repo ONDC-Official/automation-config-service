@@ -43,15 +43,28 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           SHORT_SHA=$(git rev-parse --short HEAD)
           IMAGE_TAG_SUFFIX="${VERSION}-${SHORT_SHA}"
-          if [[ "${{ github.ref_name }}" == release-* ]]; then
-            echo "ENVIRONMENT=staging" >> $GITHUB_ENV
-            echo "IMAGE_TAG=prod-${IMAGE_TAG_SUFFIX}" >> $GITHUB_ENV
-            echo "TARGET_FILE=k8/aws/helm/service-layer/values-staging.yaml" >> $GITHUB_ENV
-          else
-            echo "ENVIRONMENT=dev" >> $GITHUB_ENV
-            echo "IMAGE_TAG=dev-${IMAGE_TAG_SUFFIX}" >> $GITHUB_ENV
-            echo "TARGET_FILE=k8/aws/helm/service-layer/values.yaml" >> $GITHUB_ENV
-          fi
+          # release-uat must come before release-*, which deploys to staging.
+          case "${{ github.ref_name }}" in
+            release-uat)
+              echo "ENVIRONMENT=uat" >> $GITHUB_ENV
+              echo "IMAGE_TAG=uat-${IMAGE_TAG_SUFFIX}" >> $GITHUB_ENV
+              echo "TARGET_FILE=k8/aws/helm/service-layer/values-uat.yaml" >> $GITHUB_ENV
+              ;;
+            release-*)
+              echo "ENVIRONMENT=staging" >> $GITHUB_ENV
+              echo "IMAGE_TAG=prod-${IMAGE_TAG_SUFFIX}" >> $GITHUB_ENV
+              echo "TARGET_FILE=k8/aws/helm/service-layer/values-staging.yaml" >> $GITHUB_ENV
+              ;;
+            main|draft-*)
+              echo "ENVIRONMENT=dev" >> $GITHUB_ENV
+              echo "IMAGE_TAG=dev-${IMAGE_TAG_SUFFIX}" >> $GITHUB_ENV
+              echo "TARGET_FILE=k8/aws/helm/service-layer/values.yaml" >> $GITHUB_ENV
+              ;;
+            *)
+              echo "::error::Branch '${{ github.ref_name }}' is not mapped to an environment"
+              exit 1
+              ;;
+          esac
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v5
@@ -60,7 +73,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ env.REPO_LOWER }}:${{ env.IMAGE_TAG }}
-            ghcr.io/${{ env.REPO_LOWER }}:latest
+            ${{ env.ENVIRONMENT != 'uat' && format('ghcr.io/{0}:latest', env.REPO_LOWER) || '' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -113,5 +126,20 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add "${{ env.TARGET_FILE }}"
-          git commit -m "ci(config-service): update image tag to ${{ env.IMAGE_TAG }} (${{ env.ENVIRONMENT }})"
-          git push
+          if git diff --staged --quiet; then
+            echo "Image tag already up to date in ${{ env.TARGET_FILE }}, skipping commit."
+          else
+            git commit -m "ci(config-service): update image tag to ${{ env.IMAGE_TAG }} (${{ env.ENVIRONMENT }})"
+            pushed=false
+            for i in 1 2 3; do
+              if git pull --rebase origin main && git push; then
+                pushed=true
+                break
+              fi
+              sleep $((i * 5))
+            done
+            if [ "$pushed" != true ]; then
+              echo "::error::Could not push the image tag update to automation-iac"
+              exit 1
+            fi
+          fi
