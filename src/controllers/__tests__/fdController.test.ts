@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { getFdRoutes } from "../apiServiceController";
+import { getFdRoutes } from "../fdController";
 import { fetchSpec } from "../../services/dbService";
 
 jest.mock("../../services/dbService", () => ({

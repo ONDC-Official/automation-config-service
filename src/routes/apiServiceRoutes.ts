@@ -1,8 +1,6 @@
 import { Router } from "express";
-import {
-  getFdRoutes,
-  getSupportedActions,
-} from "../controllers/apiServiceController";
+import { getSupportedActions } from "../controllers/apiServiceController";
+import { getFdRoutes } from "../controllers/fdController";
 import validateRequiredParams from "../middleware/index";
 
 const router = Router();
