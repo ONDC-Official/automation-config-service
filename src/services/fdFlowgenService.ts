@@ -20,7 +20,13 @@
 import { createHash } from "crypto";
 import { readFileSync } from "fs";
 import { convertToFlowConfig } from "@ondc/automation-mock-runner";
-import { FD_DOMAIN, flowgen } from "@ondc/fd-contract";
+import type { flowgen } from "@ondc/fd-contract";
+
+// The FD engine is loaded on the first FD request, never at start-up: config-service serves every
+// domain, and a Beckn request must not load (or fail on) @ondc/fd-contract.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const fdContract = (): typeof import("@ondc/fd-contract") => require("@ondc/fd-contract");
+const FD_DOMAIN = "ONDC:FIS14:FD";
 
 export class FdFlowgenError extends Error {
   constructor(
@@ -113,7 +119,7 @@ export function generateFdFlows(req: FdFlowsRequest): FdFlowsResult {
   // FLOWGEN: the whole generator runs in this one call (fd-contract src/flowgen/generate.ts):
   // validate the declaration → scheme facts → build flows from rules → fixtures → compile to runner configs.
   const role = fdRoleOfNp(req.npType);
-  const r = flowgen.generateFlows({ spec: fdSpecText(), role, declaration: req.declaration });
+  const r = fdContract().flowgen.generateFlows({ spec: fdSpecText(), role, declaration: req.declaration });
   if (r.release !== req.version) throw new FdFlowgenError(`the FD spec is release ${r.release}, the session asks for ${req.version}`, 400, "FD_VERSION_MISMATCH");
   if (!r.ok) throw new FdDeclarationInvalid(r);
 
@@ -154,4 +160,4 @@ export function generateFdFlows(req: FdFlowsRequest): FdFlowsResult {
 }
 
 /** The sample declarations a participant can start from, by name. */
-export const fdSampleDeclarations = (): Record<string, unknown> => flowgen.SAMPLE_DECLARATIONS;
+export const fdSampleDeclarations = (): Record<string, unknown> => fdContract().flowgen.SAMPLE_DECLARATIONS;
